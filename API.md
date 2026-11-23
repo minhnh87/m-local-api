@@ -502,10 +502,12 @@ by `ENABLE_WRITES` (returns `403` when disabled). Required params marked `*`.
 - `error` is one of: `"Path does not exist"`, `"Path is not a directory"`, or a
   raw filesystem error message.
 
-### 9.15 `POST /file` — create a new text file 🔒 writes
+### 9.15 `POST /file` — create a new file 🔒 writes
 - Auth: yes. Writes: **yes**.
-- Body: `{ "path": "/abs/dir/new.md", "content": "..." }` (both required;
-  `content` may be `""`). Written as UTF-8.
+- Body: `{ "path": "/abs/dir/new.md", "content": "...", "encoding": "utf-8" }`
+  (`path` and `content` required; `content` may be `""`). `encoding` is
+  `utf-8` (default — `content` written as UTF-8 text) or `base64` (`content`
+  is decoded and the raw bytes are written — use it for binary files).
 - Missing parent directories are created (`mkdir -p`). **Never overwrites** —
   the create is atomic (`O_EXCL`).
 - `201`:
@@ -536,7 +538,7 @@ by `ENABLE_WRITES` (returns `403` when disabled). Required params marked `*`.
 | PUT | `/file/move` | ✓ | ✓ | `from, to` | `success, message, from, to` |
 | PUT | `/rename` | ✓ | ✓ | `path, newName` | `success, message, oldPath, newPath` |
 | POST | `/validate-folder` | ✓ | – | `path` | `valid` (+ `error` when invalid) |
-| POST | `/file` | ✓ | ✓ | `path, content` | `path, name, size, mtime` |
+| POST | `/file` | ✓ | ✓ | `path, content, encoding?` | `path, name, size, mtime` |
 
 All paths are relative to `{API_PREFIX}` (default `/apif7f9470e8818`).
 

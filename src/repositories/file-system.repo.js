@@ -52,8 +52,8 @@ export async function writeFile(p, content) {
 
 /**
  * Create a new file; fails with EEXIST if anything already exists at `p`
- * (atomic — no check-then-write race).
- * @param {string} p @param {string} content
+ * (atomic — no check-then-write race). A Buffer is written as raw bytes.
+ * @param {string} p @param {string|Buffer} content
  */
 export async function writeNewFile(p, content) {
   return fs.writeFile(p, content, { encoding: 'utf-8', flag: 'wx' });

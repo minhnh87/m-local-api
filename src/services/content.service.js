@@ -62,13 +62,17 @@ export async function readContent({ path: inputPath, encoding }) {
  * Create a new file (parent directories are created as needed). Never
  * overwrites: 409 when anything already exists at the path.
  *
- * @param {{ path: string, content: string }} input
+ * `encoding: 'base64'` decodes `content` and writes the raw bytes, so binary
+ * files (docx, xlsx, images...) survive intact. Default is UTF-8 text.
+ *
+ * @param {{ path: string, content: string, encoding?: 'utf-8'|'base64' }} input
  * @returns {Promise<{ path: string, name: string, size: number, mtime: Date }>}
  */
-export async function createFile({ path: inputPath, content }) {
+export async function createFile({ path: inputPath, content, encoding }) {
   const resolved = resolveInputPath(inputPath);
 
-  const bytes = Buffer.byteLength(content, 'utf-8');
+  const data = encoding === 'base64' ? Buffer.from(content, 'base64') : content;
+  const bytes = Buffer.byteLength(data, 'utf-8');
   if (bytes > config.maxFileBytes) {
     throw new PayloadTooLargeError(
       `Content too large: ${bytes} bytes (max ${config.maxFileBytes})`,
@@ -77,7 +81,7 @@ export async function createFile({ path: inputPath, content }) {
 
   await createDir(path.dirname(resolved));
   try {
-    await writeNewFile(resolved, content);
+    await writeNewFile(resolved, data);
   } catch (err) {
     if (err.code === 'EEXIST') throw new ConflictError('A file with this name already exists');
     throw err;

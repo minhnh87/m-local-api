@@ -55,3 +55,21 @@ test('createFile creates missing parent directories', async () => {
 test('createFile rejects a path that is an existing directory', async () => {
   await assert.rejects(createFile({ path: tmpDir, content: 'x' }), ConflictError);
 });
+
+test('createFile with encoding base64 writes the decoded bytes', async () => {
+  const target = path.join(tmpDir, 'book.xlsx');
+  const bytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0xff, 0xfe, 0x80]);
+
+  const result = await createFile({ path: target, content: bytes.toString('base64'), encoding: 'base64' });
+
+  assert.equal(result.size, bytes.length);
+  assert.deepEqual(await fs.readFile(target), bytes);
+});
+
+test('createFile without encoding still writes the content as UTF-8 text', async () => {
+  const target = path.join(tmpDir, 'plain.md');
+
+  await createFile({ path: target, content: 'UEsDBA==' });
+
+  assert.equal(await fs.readFile(target, 'utf-8'), 'UEsDBA==');
+});

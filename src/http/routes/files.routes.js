@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../middleware/async-handler.js';
 import { validate } from '../middleware/validate.js';
 import { requireWrites } from '../middleware/require-writes.js';
-import { required, isString } from '../../lib/validation.js';
+import { required, isString, oneOf } from '../../lib/validation.js';
 import {
   removeFile, moveFile, renameItem,
 } from '../../services/files.service.js';
@@ -17,9 +17,17 @@ const defined = () => (v) => (v !== undefined && v !== null) || 'is required';
 filesRouter.post(
   '/file',
   requireWrites,
-  validate('body', { path: [required(), isString()], content: [defined(), isString()] }),
+  validate('body', {
+    path: [required(), isString()],
+    content: [defined(), isString()],
+    encoding: [oneOf(['utf-8', 'base64'])],
+  }),
   asyncHandler(async (req, res) => {
-    res.status(201).json(await createFile({ path: req.body.path, content: req.body.content }));
+    res.status(201).json(await createFile({
+      path: req.body.path,
+      content: req.body.content,
+      encoding: req.body.encoding,
+    }));
   }),
 );
 
