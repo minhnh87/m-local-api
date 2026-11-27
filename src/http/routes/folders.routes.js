@@ -4,7 +4,7 @@ import { validate } from '../middleware/validate.js';
 import { requireWrites } from '../middleware/require-writes.js';
 import { required, isString } from '../../lib/validation.js';
 import {
-  createFolder, deleteFolder, validateFolder,
+  createFolder, deleteFolder, validateFolder, revealFolder,
 } from '../../services/folders.service.js';
 
 export const foldersRouter = Router();
@@ -33,5 +33,14 @@ foldersRouter.post(
   validate('body', { path: [required(), isString()] }),
   asyncHandler(async (req, res) => {
     res.json(await validateFolder({ path: req.body.path }));
+  }),
+);
+
+// Opens Finder on this machine; changes no file, so no write guard.
+foldersRouter.post(
+  '/reveal',
+  validate('body', { path: [required(), isString()] }),
+  asyncHandler(async (req, res) => {
+    res.json(await revealFolder({ path: req.body.path }));
   }),
 );

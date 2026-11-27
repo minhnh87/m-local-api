@@ -520,6 +520,14 @@ by `ENABLE_WRITES` (returns `403` when disabled). Required params marked `*`.
 
 ---
 
+### 9.16 `POST /reveal` — show a folder in Finder (macOS)
+- Auth: yes. Writes: **no** (changes no file — *not* gated by `ENABLE_WRITES`).
+- Body: `{ "path": "/abs/dir" }` (required).
+- Runs `open -R <path>`: Finder opens the parent folder with this folder selected.
+  The path is passed as one argument (no shell).
+- `200`: `{ "success": true, "path": "/abs/dir" }`. `404` when the folder does not
+  exist, `400` when the path is a file.
+
 ## 10. Quick reference
 
 | Method | Path | Auth | Writes | Required params | Success payload (top-level keys) |
@@ -539,6 +547,7 @@ by `ENABLE_WRITES` (returns `403` when disabled). Required params marked `*`.
 | PUT | `/rename` | ✓ | ✓ | `path, newName` | `success, message, oldPath, newPath` |
 | POST | `/validate-folder` | ✓ | – | `path` | `valid` (+ `error` when invalid) |
 | POST | `/file` | ✓ | ✓ | `path, content, encoding?` | `path, name, size, mtime` |
+| POST | `/reveal` | ✓ | – | `path` | `success, path` |
 
 All paths are relative to `{API_PREFIX}` (default `/apif7f9470e8818`).
 

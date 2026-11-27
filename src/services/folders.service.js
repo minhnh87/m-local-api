@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import {
   BadRequestError, NotFoundError, ConflictError,
 } from '../lib/errors.js';
@@ -51,4 +53,20 @@ export async function validateFolder({ path: inputPath }) {
   } catch (err) {
     return { valid: false, error: err.message };
   }
+}
+
+/**
+ * Show a folder in Finder: opens its parent with the folder selected (`open -R`).
+ * The path goes to `open` as one argument (execFile, no shell), so it cannot inject commands.
+ * @param {{ path: string }} input
+ * @param {(cmd: string, args: string[]) => Promise<unknown>} [run] runs the command; swapped in tests
+ */
+export async function revealFolder({ path: inputPath }, run = promisify(execFile)) {
+  const resolved = resolveInputPath(inputPath);
+  if (!(await pathExists(resolved))) throw new NotFoundError('Folder not found');
+  const stat = await getStat(resolved);
+  if (!stat.isDirectory()) throw new BadRequestError('Path is not a folder');
+
+  await run('open', ['-R', resolved]);
+  return { success: true, path: resolved };
 }
