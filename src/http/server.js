@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { config } from '../config/index.js';
-import { requireApiKey } from './middleware/require-api-key.js';
+import { requireJwt } from './middleware/require-jwt.js';
 import { metaRouter } from './routes/meta.routes.js';
 import { treeRouter } from './routes/tree.routes.js';
 import { contentRouter } from './routes/content.routes.js';
@@ -15,18 +15,18 @@ export function createApp() {
   const app = express();
 
   // `*` allows the `null` origin sent by pages opened over file:// (no credentials).
-  // `X-API-Key` must be allowed so the browser doesn't strip it on preflight.
+  // `Authorization` must be allowed so the browser doesn't strip it on preflight.
   app.use(cors({
     origin: '*',
     methods: 'GET,POST,PUT,DELETE,OPTIONS',
-    allowedHeaders: 'Content-Type,X-API-Key',
+    allowedHeaders: 'Content-Type,Authorization',
   }));
   // Body limit must cover PUT /content payloads (content up to maxFileBytes
   // plus JSON envelope overhead) — express's 100kb default is far too small.
   app.use(express.json({ limit: config.maxFileBytes + 1024 * 1024 }));
 
   // Auth gate for the whole (obfuscated) API surface. /health stays open.
-  app.use(config.apiPrefix, requireApiKey);
+  app.use(config.apiPrefix, requireJwt);
 
   app.use(config.apiPrefix, metaRouter);
   app.use(config.apiPrefix, treeRouter);

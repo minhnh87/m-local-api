@@ -60,34 +60,32 @@ Rules:
 
 ## 3. Authentication
 
-Every request must carry the API key header:
+Every request must carry a JWT issued by signal-api:
 
 ```
-X-API-Key: <API_KEY>
+Authorization: Baerer <jwt>
 ```
+
+"Baerer" (sic) is deliberate — it is the prefix signal-api uses; `Bearer` is rejected.
+Get the token from signal-api's OTP login (`GET /auth3g45j435fg/otp` sends the OTP to
+Telegram, `POST /auth3g45j435fg/otp {"otp":"..."}` returns `{"token":"<jwt>"}`, valid 24h).
 
 | Case | Result |
 |---|---|
-| Header matches `API_KEY` exactly | request proceeds |
-| Header missing or wrong | `401 { "error": "Invalid or missing API key", "code": "UNAUTHORIZED" }` |
+| `alg` RS256, signature valid for `config/jwt-public.pem`, `exp` in the future | request proceeds |
+| Header missing, wrong prefix, malformed, other `alg`, bad signature, expired / no `exp` | `401 { "error": "Invalid or missing JWT token", "code": "UNAUTHORIZED" }` |
 | `OPTIONS` (CORS preflight) | always allowed (never checked) |
-| `…/health` | always allowed (liveness, no key needed) |
-| Server started with `API_KEY=""` | auth **disabled** — all requests pass (a startup warning is logged) |
+| `/health` | always allowed (liveness, no token needed) |
 
-- Header name is case-insensitive (`X-API-Key`, `x-api-key`, … all work).
-- Comparison is an exact string equality check (no hashing, no timing-safe
-  compare — this is a localhost dev tool).
-- The key ships with a **built-in default** (`1acad1323344b15937de23f02afc4e964f77cf76c9c9f20b`).
-  It is duplicated in each client's config. For real security, override both the
-  server's `API_KEY` **and** `API_PREFIX` env vars and the matching client
-  config. See §11.
+- `config/jwt-public.pem` is a copy of signal-api's `config/jwt-public.pem`. Replace it
+  when signal-api's key pair changes. The server does not start without it.
 
 ---
 
 ## 4. CORS & host binding
 
 - CORS: `origin: *`, methods `GET,POST,PUT,DELETE,OPTIONS`, allowed headers
-  `Content-Type,X-API-Key`. The wildcard origin is deliberate so pages opened
+  `Content-Type,Authorization`. The wildcard origin is deliberate so pages opened
   over `file://` (origin `null`, no credentials) can call the API.
 - Host binds `127.0.0.1` by default. Do not expose it on `0.0.0.0` / a LAN
   interface without adding your own network controls — there is no path
@@ -108,7 +106,6 @@ All optional; defaults shown. Read once at startup.
 | `INCLUDE_HIDDEN` | `false` | Descend into / list hidden **directories** while scanning (`"true"` to enable). Hidden **files** are emitted regardless — see §6.4 |
 | `MAX_FILE_BYTES` | `26214400` (25 MiB) | `/content` size ceiling; larger → `413` |
 | `ENABLE_WRITES` | `true` | `"false"` → all mutation routes return `403` |
-| `API_KEY` | built-in default | Required `X-API-Key` value. Empty string disables auth |
 | `API_PREFIX` | `/apif7f9470e8818` | Route prefix (normalized to a leading-slash, no-trailing-slash path) |
 
 Per-request query/body params override the scan-related defaults
@@ -226,7 +223,7 @@ Thrown errors serialize to a JSON envelope with the matching HTTP status:
 |---|---|---|
 | `400` | `VALIDATION_FAILED` | Missing/invalid params. `error` is `"field: reason; field2: reason"` |
 | `400` | `BAD_REQUEST` | Semantic error (e.g. root is not a directory, path is a directory, invalid new name) |
-| `401` | `UNAUTHORIZED` | Missing/wrong `X-API-Key` |
+| `401` | `UNAUTHORIZED` | Missing/invalid/expired JWT |
 | `403` | `WRITES_DISABLED` | Mutation attempted while `ENABLE_WRITES=false` |
 | `403` | `FORBIDDEN` | Generic forbidden (base class; `WRITES_DISABLED` is the only concrete use) |
 | `404` | `NOT_FOUND` | Path/file/directory/newest-file does not exist |
@@ -248,7 +245,7 @@ Notes:
 
 ## 9. Endpoints
 
-Legend: **Auth** = needs `X-API-Key` (all except `/health`). **Writes** = gated
+Legend: **Auth** = needs `Authorization: Baerer <jwt>` (all except `/health`). **Writes** = gated
 by `ENABLE_WRITES` (returns `403` when disabled). Required params marked `*`.
 
 ### 9.1 `GET /health` — liveness
@@ -368,7 +365,7 @@ by `ENABLE_WRITES` (returns `403` when disabled). Required params marked `*`.
   `eof:true`.
 - Errors: `400 VALIDATION_FAILED` if `path` missing; `404 NOT_FOUND` "File not
   found"; `400 BAD_REQUEST` "Path is a directory" / "Path is not a file";
-  `401 UNAUTHORIZED` on missing/wrong `X-API-Key`.
+  `401 UNAUTHORIZED` on missing/invalid JWT.
 
 ### 9.7 `GET /search` — case-insensitive substring search
 - Auth: yes. Writes: no.
@@ -558,9 +555,10 @@ All paths are relative to `{API_PREFIX}` (default `/apif7f9470e8818`).
 For a client integrating against this API:
 
 1. **Config surface.** Expose (env or config): `baseUrl`
-   (`http://127.0.0.1:3333`), `apiPrefix` (`/apif7f9470e8818`), `apiKey`. Build
+   (`http://127.0.0.1:3333`), `apiPrefix` (`/apif7f9470e8818`). Build
    request URLs as `baseUrl + apiPrefix + endpoint`.
-2. **Always send `X-API-Key`** on every request (skip only `/health`).
+2. **Always send `Authorization: Baerer <jwt>`** on every request (skip only `/health`).
+   On `401`, log in again via signal-api's OTP flow (§3) and retry.
 3. **Send absolute paths** (or `~`-prefixed). Never rely on relative paths.
 4. **Handle the error envelope.** On non-2xx, parse `{ error, code }`; fall back
    to a status-based message if the body isn't JSON (unmatched-route 404s are
@@ -569,9 +567,8 @@ For a client integrating against this API:
 5. **`mtime` is an ISO string** — parse to a date on the client.
 6. **Bound your scans.** `/tree` has no pagination; use `ext` / `exclude` /
    `depth` for large roots.
-7. **Security before leaving localhost.** The defaults (`API_KEY`, `API_PREFIX`)
-   are public knowledge (they're in this repo). Override **both** the server env
-   and the client config if the host is anything but a private machine. There is
+7. **Security before leaving localhost.** `API_PREFIX` is public knowledge (it's
+   in this repo); the JWT is the real gate. There is
    no path allowlist — treat write endpoints (`/file`, `/folder`, `/file/move`,
    `/rename`) as capable of touching *any* file the server user owns. Set
    `ENABLE_WRITES=false` for a read-only deployment.
@@ -581,12 +578,12 @@ For a client integrating against this API:
 ```
 BASE   = "http://127.0.0.1:3333"
 PREFIX = "/apif7f9470e8818"
-KEY    = "<API_KEY>"
+TOKEN  = "<jwt from signal-api OTP login>"
 
 func call(method, endpoint, {query, body}):
     url = BASE + PREFIX + endpoint + encodeQuery(query)
     res = http(method, url,
-               headers = { "X-API-Key": KEY, "Content-Type": "application/json" },
+               headers = { "Authorization": "Baerer " + TOKEN, "Content-Type": "application/json" },
                body    = body ? json(body) : none)
     text = res.body
     data = tryParseJson(text)          // may be null for HTML 404s
@@ -613,7 +610,7 @@ async function call(method: string, endpoint: string, opts: {
   const res = await fetch(`${BASE}${PREFIX}${endpoint}${qs}`, {
     method,
     headers: {
-      "X-API-Key": KEY,
+      Authorization: `Baerer ${TOKEN}`,
       ...(opts.body ? { "Content-Type": "application/json" } : {}),
     },
     body: opts.body ? JSON.stringify(opts.body) : undefined,

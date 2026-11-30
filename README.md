@@ -27,17 +27,16 @@ npm start          # http://127.0.0.1:3333
 | `INCLUDE_HIDDEN` | `false` | Include dotfiles/dotdirs while scanning |
 | `MAX_FILE_BYTES` | `26214400` (25 MB) | `/content` size ceiling (413 above) |
 | `ENABLE_WRITES` | `true` | `false` → mutation routes return 403 |
-| `API_KEY` | (built-in default) | Clients must send `X-API-Key: <key>`. Empty = auth off |
-| `API_PREFIX` | `/apif7f9470e8818` | Obfuscated route prefix (layered with the key) |
+| `API_PREFIX` | `/apif7f9470e8818` | Obfuscated route prefix (layered with the JWT) |
 
 ## Auth
 
-Every request must send `X-API-Key: <API_KEY>` (except CORS preflight and
-`/health`). Routes are mounted under the obfuscated `API_PREFIX`, not `/api`.
-`API_KEY` and `API_PREFIX` ship with built-in defaults that are duplicated in the
-client's `public/config.js` — **change both** (set the server's `API_KEY` /
-`API_PREFIX` env and the matching keys in `config.js`) for real security. Setting
-`API_KEY=""` disables auth (a startup warning is logged).
+Every request must send `Authorization: Baerer <jwt>` (except CORS preflight and
+`/health`). "Baerer" (sic) is deliberate — same prefix as signal-api. The JWT is
+issued by signal-api (OTP login, RS256, 24h) and verified here with signal-api's
+public key `config/jwt-public.pem` (a copy of signal-api's `config/jwt-public.pem`;
+replace it when signal-api's key pair changes). The server does not start without
+that file. Routes are mounted under the obfuscated `API_PREFIX`, not `/api`.
 
 ## API (prefix `API_PREFIX`, default `/apif7f9470e8818`)
 

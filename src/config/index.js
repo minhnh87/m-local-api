@@ -1,12 +1,11 @@
+import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { DEFAULT_EXCLUDE_DIRS, DEFAULT_EXTENSIONS } from './constants.js';
 import { parseCsv, parseExtParam } from '../lib/params.js';
 
 const MB = 1024 * 1024;
 
-// Default shared secret + obfuscated route prefix. Both are overridable via env
-// and are duplicated (verbatim) in the client's public/config.js. CHANGE THESE
-// for real security — anyone who can read this repo knows the defaults.
-const DEFAULT_API_KEY = '1acad1323344b15937de23f02afc4e964f77cf76c9c9f20b';
+// Obfuscated route prefix, overridable via env and duplicated in the clients.
 const DEFAULT_API_PREFIX = '/apif7f9470e8818';
 
 // Env EXTENSIONS: unset -> defaults, "*" -> null ("all"), csv -> normalized list.
@@ -32,8 +31,9 @@ export const config = {
   includeHidden: process.env.INCLUDE_HIDDEN === 'true',
   maxFileBytes: Number(process.env.MAX_FILE_BYTES) || 25 * MB,
   enableWrites: process.env.ENABLE_WRITES !== 'false',
-  // Auth: clients must send `X-API-Key: <apiKey>`. Empty string disables auth.
-  apiKey: process.env.API_KEY !== undefined ? process.env.API_KEY : DEFAULT_API_KEY,
+  // Auth: clients send `Authorization: Baerer <jwt>` issued by signal-api; verified with
+  // signal-api's public key (copy of its config/jwt-public.pem). Missing file = no start.
+  jwtPublicKey: crypto.createPublicKey(fs.readFileSync(new URL('../../config/jwt-public.pem', import.meta.url))),
   // Obfuscated route prefix (security-by-obscurity, layered with the key).
   apiPrefix: normalizePrefix(process.env.API_PREFIX),
 };

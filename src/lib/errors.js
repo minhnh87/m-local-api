@@ -15,7 +15,7 @@ export class BadRequestError extends HttpError {
 }
 
 export class UnauthorizedError extends HttpError {
-  constructor(message = 'Invalid or missing API key', code = 'UNAUTHORIZED') {
+  constructor(message = 'Invalid or missing JWT token', code = 'UNAUTHORIZED') {
     super(401, message, code);
     this.name = 'UnauthorizedError';
   }
