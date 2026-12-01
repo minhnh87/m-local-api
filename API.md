@@ -525,6 +525,15 @@ by `ENABLE_WRITES` (returns `403` when disabled). Required params marked `*`.
 - `200`: `{ "success": true, "path": "/abs/dir" }`. `404` when the folder does not
   exist, `400` when the path is a file.
 
+### 9.17 `POST /open-url` — open a file:// link in Chrome (macOS)
+- Auth: yes. Writes: **no** (changes no file — *not* gated by `ENABLE_WRITES`).
+- Body: `{ "url": "file:///abs/page.html#/route" }` (required).
+- Why: a page served over http(s) may not open `file://` links itself (Chrome blocks them).
+- Runs `open -a "Google Chrome" <url>`: a new Chrome tab. The URL is passed as is (one
+  argument, no shell), so the `#hash` survives.
+- `200`: `{ "success": true, "url": "file:///abs/page.html#/route" }`. `400` when the URL is
+  not a local `file://` URL, `404` when the file or folder does not exist.
+
 ## 10. Quick reference
 
 | Method | Path | Auth | Writes | Required params | Success payload (top-level keys) |
@@ -545,6 +554,7 @@ by `ENABLE_WRITES` (returns `403` when disabled). Required params marked `*`.
 | POST | `/validate-folder` | ✓ | – | `path` | `valid` (+ `error` when invalid) |
 | POST | `/file` | ✓ | ✓ | `path, content, encoding?` | `path, name, size, mtime` |
 | POST | `/reveal` | ✓ | – | `path` | `success, path` |
+| POST | `/open-url` | ✓ | – | `url` | `success, url` |
 
 All paths are relative to `{API_PREFIX}` (default `/apif7f9470e8818`).
 

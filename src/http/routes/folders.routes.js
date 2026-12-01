@@ -6,6 +6,7 @@ import { required, isString } from '../../lib/validation.js';
 import {
   createFolder, deleteFolder, validateFolder, revealFolder,
 } from '../../services/folders.service.js';
+import { openFileUrl } from '../../services/open.service.js';
 
 export const foldersRouter = Router();
 
@@ -42,5 +43,14 @@ foldersRouter.post(
   validate('body', { path: [required(), isString()] }),
   asyncHandler(async (req, res) => {
     res.json(await revealFolder({ path: req.body.path }));
+  }),
+);
+
+// Opens a file:// link in Chrome on this machine; changes no file, so no write guard.
+foldersRouter.post(
+  '/open-url',
+  validate('body', { url: [required(), isString()] }),
+  asyncHandler(async (req, res) => {
+    res.json(await openFileUrl({ url: req.body.url }));
   }),
 );
