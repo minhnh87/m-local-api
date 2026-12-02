@@ -534,6 +534,22 @@ by `ENABLE_WRITES` (returns `403` when disabled). Required params marked `*`.
 - `200`: `{ "success": true, "url": "file:///abs/page.html#/route" }`. `400` when the URL is
   not a local `file://` URL, `404` when the file or folder does not exist.
 
+### 9.18 `POST /locate` — find a file's path by name, size, mtime (macOS)
+- Auth: yes. Writes: **no** (read-only — *not* gated by `ENABLE_WRITES`).
+- Body: `{ "name": "a.md", "size": 1234, "mtime": 1750000000000 }` (all required;
+  `size` in bytes, `mtime` in ms since epoch — i.e. a browser `File`'s `name`,
+  `size`, `lastModified`).
+- Why: a page that receives a drag-and-dropped file is not told its path.
+- Runs `mdfind "kMDItemFSName == '<name>' && kMDItemFSSize == <size>"` (one
+  argument, no shell, 3s timeout), then returns the first hit that is a file with
+  exactly this name and size and an mtime within 1s of `mtime`.
+- **Always `200`** when the query ran: `{ "path": "/abs/a.md" }`, or
+  `{ "path": null }` when nothing matched. Only Spotlight-indexed files are found
+  (not excluded folders, not files created a moment ago). Two identical copies
+  (same name, size, mtime) cannot be told apart — the first hit wins.
+- Errors: `400 VALIDATION_FAILED` on a missing/invalid field; `500` when `mdfind`
+  fails or times out.
+
 ## 10. Quick reference
 
 | Method | Path | Auth | Writes | Required params | Success payload (top-level keys) |
@@ -555,6 +571,7 @@ by `ENABLE_WRITES` (returns `403` when disabled). Required params marked `*`.
 | POST | `/file` | ✓ | ✓ | `path, content, encoding?` | `path, name, size, mtime` |
 | POST | `/reveal` | ✓ | – | `path` | `success, path` |
 | POST | `/open-url` | ✓ | – | `url` | `success, url` |
+| POST | `/locate` | ✓ | – | `name, size, mtime` | `path` (`null` when not found) |
 
 All paths are relative to `{API_PREFIX}` (default `/apif7f9470e8818`).
 

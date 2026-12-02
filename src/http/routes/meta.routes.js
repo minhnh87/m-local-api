@@ -5,6 +5,7 @@ import { validate } from '../middleware/validate.js';
 import { required, isString } from '../../lib/validation.js';
 import { resolveInputPath } from '../../lib/paths.js';
 import { pathExists, getStat } from '../../repositories/file-system.repo.js';
+import { locateFile } from '../../services/locate.service.js';
 
 export const metaRouter = Router();
 
@@ -28,5 +29,16 @@ metaRouter.get(
       size: stat.size,
       mtime: stat.mtime,
     });
+  }),
+);
+
+const isCount = () => (v) => (Number.isInteger(v) && v >= 0) || 'must be a non-negative integer';
+
+// Find a dropped file's path by name + size + mtime (Spotlight). Always 200: { path } or { path: null }.
+metaRouter.post(
+  '/locate',
+  validate('body', { name: [required(), isString()], size: [isCount()], mtime: [isCount()] }),
+  asyncHandler(async (req, res) => {
+    res.json(await locateFile({ name: req.body.name, size: req.body.size, mtime: req.body.mtime }));
   }),
 );
